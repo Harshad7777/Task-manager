@@ -4,10 +4,12 @@ import com.taskmanager.dto.CreateTaskRequest;
 import com.taskmanager.dto.TaskListResponseDto;
 import com.taskmanager.dto.UpdateTaskRequest;
 import com.taskmanager.model.Task;
+import com.taskmanager.model.User;
 import com.taskmanager.service.TaskService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -25,6 +27,7 @@ public class TaskController {
 
     @GetMapping
     public ResponseEntity<TaskListResponseDto> listTasks(
+            @AuthenticationPrincipal User currentUser,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String priority,
             @RequestParam(required = false) String search,
@@ -34,25 +37,32 @@ public class TaskController {
             @RequestParam(required = false, defaultValue = "10") int limit
     ) {
         TaskListResponseDto response = taskService.listTasks(
-                status, priority, search, sortBy, sortOrder, page, limit
+                currentUser.getId(), status, priority, search, sortBy, sortOrder, page, limit
         );
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> getTaskById(@PathVariable Long id) {
-        Task task = taskService.getTaskById(id);
+    public ResponseEntity<Map<String, Object>> getTaskById(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable Long id
+    ) {
+        Task task = taskService.getTaskById(currentUser.getId(), id);
         return ResponseEntity.ok(Map.of("task", task));
     }
 
     @PostMapping
-    public ResponseEntity<Map<String, Object>> createTask(@Valid @RequestBody CreateTaskRequest request) {
-        Task created = taskService.createTask(request);
+    public ResponseEntity<Map<String, Object>> createTask(
+            @AuthenticationPrincipal User currentUser,
+            @Valid @RequestBody CreateTaskRequest request
+    ) {
+        Task created = taskService.createTask(currentUser.getId(), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("task", created));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<Map<String, Object>> updateTaskFull(
+            @AuthenticationPrincipal User currentUser,
             @PathVariable Long id,
             @Valid @RequestBody CreateTaskRequest request
     ) {
@@ -63,22 +73,26 @@ public class TaskController {
         updateReq.setPriority(request.getPriority());
         updateReq.setDueDate(request.getDueDate());
 
-        Task updated = taskService.updateTask(id, updateReq);
+        Task updated = taskService.updateTask(currentUser.getId(), id, updateReq);
         return ResponseEntity.ok(Map.of("task", updated));
     }
 
     @PatchMapping("/{id}")
     public ResponseEntity<Map<String, Object>> updateTaskPartial(
+            @AuthenticationPrincipal User currentUser,
             @PathVariable Long id,
             @RequestBody UpdateTaskRequest request
     ) {
-        Task updated = taskService.updateTask(id, request);
+        Task updated = taskService.updateTask(currentUser.getId(), id, request);
         return ResponseEntity.ok(Map.of("task", updated));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> deleteTask(@PathVariable Long id) {
-        taskService.deleteTask(id);
+    public ResponseEntity<Map<String, Object>> deleteTask(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable Long id
+    ) {
+        taskService.deleteTask(currentUser.getId(), id);
         return ResponseEntity.ok(Map.of("deleted", true, "id", id));
     }
 }

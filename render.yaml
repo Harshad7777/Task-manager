@@ -4,7 +4,9 @@ services:
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /api/tasks
+    healthCheckPath: /api/health
     envVars:
       - key: SPRING_DATASOURCE_URL
         value: jdbc:sqlite:/app/data/tasks.db
+      - key: JWT_SECRET
+        generateValue: true

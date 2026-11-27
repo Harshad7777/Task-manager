@@ -1,6 +1,11 @@
-const API_BASE = '/api/tasks';
+const API_TASKS = '/api/tasks';
+const API_AUTH = '/api/auth';
+const TOKEN_KEY = 'taskflow_token';
+const USER_KEY = 'taskflow_user';
 
 const state = {
+  token: localStorage.getItem(TOKEN_KEY) || '',
+  user: JSON.parse(localStorage.getItem(USER_KEY) || 'null'),
   tasks: [],
   page: 1,
   limit: 8,
@@ -16,6 +21,33 @@ const state = {
 
 // DOM elements
 const els = {
+  authScreen: document.getElementById('auth-screen'),
+  appShell: document.getElementById('app-shell'),
+  tabLogin: document.getElementById('tab-login'),
+  tabRegister: document.getElementById('tab-register'),
+  loginForm: document.getElementById('login-form'),
+  loginEmail: document.getElementById('login-email'),
+  loginPassword: document.getElementById('login-password'),
+  errLoginEmail: document.getElementById('err-login-email'),
+  errLoginPassword: document.getElementById('err-login-password'),
+  loginGeneralError: document.getElementById('login-general-error'),
+  btnLoginSubmit: document.getElementById('btn-login-submit'),
+
+  registerForm: document.getElementById('register-form'),
+  regName: document.getElementById('reg-name'),
+  regEmail: document.getElementById('reg-email'),
+  regPassword: document.getElementById('reg-password'),
+  regConfirm: document.getElementById('reg-confirm'),
+  errRegName: document.getElementById('err-reg-name'),
+  errRegEmail: document.getElementById('err-reg-email'),
+  errRegPassword: document.getElementById('err-reg-password'),
+  errRegConfirm: document.getElementById('err-reg-confirm'),
+  regGeneralError: document.getElementById('reg-general-error'),
+  btnRegSubmit: document.getElementById('btn-reg-submit'),
+
+  userDisplay: document.getElementById('user-display'),
+  btnLogout: document.getElementById('btn-logout'),
+
   taskList: document.getElementById('task-list'),
   loadingState: document.getElementById('loading-state'),
   errorState: document.getElementById('error-state'),
@@ -90,6 +122,69 @@ function showToast(message, type = 'success') {
   setTimeout(() => toast.remove(), 3500);
 }
 
+function setSession(token, user) {
+  state.token = token;
+  state.user = user;
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+function clearSession() {
+  state.token = '';
+  state.user = null;
+  state.tasks = [];
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+}
+
+function showAuthScreen(mode = 'login') {
+  els.appShell.classList.add('hidden');
+  els.authScreen.classList.remove('hidden');
+  switchAuthTab(mode);
+}
+
+function showAppShell() {
+  els.authScreen.classList.add('hidden');
+  els.appShell.classList.remove('hidden');
+  els.userDisplay.textContent = state.user ? state.user.name : '';
+  loadTasks();
+}
+
+function switchAuthTab(mode) {
+  clearAuthErrors();
+  if (mode === 'register') {
+    els.tabRegister.classList.add('active');
+    els.tabRegister.setAttribute('aria-selected', 'true');
+    els.tabLogin.classList.remove('active');
+    els.tabLogin.setAttribute('aria-selected', 'false');
+    els.loginForm.classList.add('hidden');
+    els.registerForm.classList.remove('hidden');
+    els.regName.focus();
+  } else {
+    els.tabLogin.classList.add('active');
+    els.tabLogin.setAttribute('aria-selected', 'true');
+    els.tabRegister.classList.remove('active');
+    els.tabRegister.setAttribute('aria-selected', 'false');
+    els.registerForm.classList.add('hidden');
+    els.loginForm.classList.remove('hidden');
+    els.loginEmail.focus();
+  }
+}
+
+function clearAuthErrors() {
+  els.errLoginEmail.textContent = '';
+  els.errLoginPassword.textContent = '';
+  els.loginGeneralError.textContent = '';
+  els.loginGeneralError.classList.add('hidden');
+
+  els.errRegName.textContent = '';
+  els.errRegEmail.textContent = '';
+  els.errRegPassword.textContent = '';
+  els.errRegConfirm.textContent = '';
+  els.regGeneralError.textContent = '';
+  els.regGeneralError.classList.add('hidden');
+}
+
 function formatStatusLabel(status) {
   if (status === 'in_progress') return 'In Progress';
   if (status === 'done') return 'Done';
@@ -108,20 +203,143 @@ function isOverdue(task) {
   return task.due_date < today;
 }
 
-async function apiRequest(url, options = {}) {
-  const res = await fetch(url, {
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-    ...options,
-  });
+async function apiRequest(url, options = {}, requiresAuth = true) {
+  const headers = { 'Content-Type': 'application/json', ...options.headers };
+  if (requiresAuth && state.token) {
+    headers.Authorization = `Bearer ${state.token}`;
+  }
+
+  const res = await fetch(url, { ...options, headers });
   const data = await res.json().catch(() => null);
+
+  if (res.status === 401 && requiresAuth) {
+    clearSession();
+    showAuthScreen('login');
+    showToast('Session expired. Please sign in again.', 'error');
+    throw new Error('Authentication required');
+  }
+
   if (!res.ok) {
     const err = new Error(data?.error?.message || `Request failed (${res.status})`);
+    err.status = res.status;
     err.details = data?.error?.details || null;
     throw err;
   }
   return data;
 }
 
+// Auth handlers
+els.tabLogin.addEventListener('click', () => switchAuthTab('login'));
+els.tabRegister.addEventListener('click', () => switchAuthTab('register'));
+
+els.loginForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clearAuthErrors();
+
+  const email = els.loginEmail.value.trim();
+  const password = els.loginPassword.value;
+
+  let valid = true;
+  if (!email || !email.includes('@')) {
+    els.errLoginEmail.textContent = 'Please enter a valid email address.';
+    valid = false;
+  }
+  if (!password) {
+    els.errLoginPassword.textContent = 'Password is required.';
+    valid = false;
+  }
+  if (!valid) return;
+
+  els.btnLoginSubmit.disabled = true;
+  els.btnLoginSubmit.textContent = 'Signing in...';
+
+  try {
+    const data = await apiRequest(
+      `${API_AUTH}/login`,
+      { method: 'POST', body: JSON.stringify({ email, password }) },
+      false
+    );
+    setSession(data.token, data.user);
+    els.loginForm.reset();
+    showToast(`Welcome back, ${data.user.name}!`);
+    showAppShell();
+  } catch (err) {
+    if (err.details) {
+      if (err.details.email) els.errLoginEmail.textContent = err.details.email.join(', ');
+      if (err.details.password) els.errLoginPassword.textContent = err.details.password.join(', ');
+    } else {
+      els.loginGeneralError.textContent = err.message;
+      els.loginGeneralError.classList.remove('hidden');
+    }
+  } finally {
+    els.btnLoginSubmit.disabled = false;
+    els.btnLoginSubmit.textContent = 'Sign In';
+  }
+});
+
+els.registerForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  clearAuthErrors();
+
+  const name = els.regName.value.trim();
+  const email = els.regEmail.value.trim();
+  const password = els.regPassword.value;
+  const confirm = els.regConfirm.value;
+
+  let valid = true;
+  if (name.length < 2) {
+    els.errRegName.textContent = 'Name must be at least 2 characters.';
+    valid = false;
+  }
+  if (!email || !email.includes('@')) {
+    els.errRegEmail.textContent = 'Please enter a valid email address.';
+    valid = false;
+  }
+  if (password.length < 6) {
+    els.errRegPassword.textContent = 'Password must be at least 6 characters.';
+    valid = false;
+  }
+  if (password !== confirm) {
+    els.errRegConfirm.textContent = 'Passwords do not match.';
+    valid = false;
+  }
+  if (!valid) return;
+
+  els.btnRegSubmit.disabled = true;
+  els.btnRegSubmit.textContent = 'Creating account...';
+
+  try {
+    const data = await apiRequest(
+      `${API_AUTH}/register`,
+      { method: 'POST', body: JSON.stringify({ name, email, password }) },
+      false
+    );
+    setSession(data.token, data.user);
+    els.registerForm.reset();
+    showToast(`Account created! Welcome, ${data.user.name}.`);
+    showAppShell();
+  } catch (err) {
+    if (err.details) {
+      if (err.details.name) els.errRegName.textContent = err.details.name.join(', ');
+      if (err.details.email) els.errRegEmail.textContent = err.details.email.join(', ');
+      if (err.details.password) els.errRegPassword.textContent = err.details.password.join(', ');
+    } else {
+      els.regGeneralError.textContent = err.message;
+      els.regGeneralError.classList.remove('hidden');
+    }
+  } finally {
+    els.btnRegSubmit.disabled = false;
+    els.btnRegSubmit.textContent = 'Create Account';
+  }
+});
+
+els.btnLogout.addEventListener('click', () => {
+  clearSession();
+  showToast('Signed out');
+  showAuthScreen('login');
+});
+
+// Task CRUD
 async function loadTasks() {
   els.loadingState.classList.remove('hidden');
   els.errorState.classList.add('hidden');
@@ -139,7 +357,7 @@ async function loadTasks() {
   params.set('limit', String(state.limit));
 
   try {
-    const data = await apiRequest(`${API_BASE}?${params.toString()}`);
+    const data = await apiRequest(`${API_TASKS}?${params.toString()}`);
     state.tasks = data.tasks || [];
     state.totalPages = data.pagination?.totalPages || 1;
     state.page = data.pagination?.page || 1;
@@ -148,8 +366,10 @@ async function loadTasks() {
     renderTasks();
     renderPagination(data.pagination);
   } catch (err) {
-    els.errorMessage.textContent = err.message || 'Failed to load tasks.';
-    els.errorState.classList.remove('hidden');
+    if (err.message !== 'Authentication required') {
+      els.errorMessage.textContent = err.message || 'Failed to load tasks.';
+      els.errorState.classList.remove('hidden');
+    }
   } finally {
     els.loadingState.classList.add('hidden');
   }
@@ -229,7 +449,7 @@ function renderTasks() {
     });
     quickStatus.addEventListener('change', async (e) => {
       try {
-        await apiRequest(`${API_BASE}/${task.id}`, {
+        await apiRequest(`${API_TASKS}/${task.id}`, {
           method: 'PATCH',
           body: JSON.stringify({ status: e.target.value }),
         });
@@ -342,7 +562,6 @@ function closeDeleteModal() {
   state.deleteTargetId = null;
 }
 
-// Form submission with client-side + server-side validation
 els.taskForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearFormErrors();
@@ -372,13 +591,13 @@ els.taskForm.addEventListener('submit', async (e) => {
 
   try {
     if (id) {
-      await apiRequest(`${API_BASE}/${id}`, {
+      await apiRequest(`${API_TASKS}/${id}`, {
         method: 'PUT',
         body: JSON.stringify(payload),
       });
       showToast('Task updated successfully');
     } else {
-      await apiRequest(API_BASE, {
+      await apiRequest(API_TASKS, {
         method: 'POST',
         body: JSON.stringify(payload),
       });
@@ -409,7 +628,7 @@ els.btnConfirmDelete.addEventListener('click', async () => {
   if (!state.deleteTargetId) return;
   els.btnConfirmDelete.disabled = true;
   try {
-    await apiRequest(`${API_BASE}/${state.deleteTargetId}`, { method: 'DELETE' });
+    await apiRequest(`${API_TASKS}/${state.deleteTargetId}`, { method: 'DELETE' });
     showToast('Task deleted');
     closeDeleteModal();
     if (state.tasks.length === 1 && state.page > 1) {
@@ -423,7 +642,6 @@ els.btnConfirmDelete.addEventListener('click', async () => {
   }
 });
 
-// Filter & pagination listeners
 let searchTimeout;
 els.searchInput.addEventListener('input', (e) => {
   clearTimeout(searchTimeout);
@@ -504,5 +722,21 @@ els.btnDetailEdit.addEventListener('click', () => {
 els.btnCancelDelete.addEventListener('click', closeDeleteModal);
 els.btnCloseDeleteModal.addEventListener('click', closeDeleteModal);
 
-// Initial load
-loadTasks();
+// Bootstrapping: verify stored token or show login
+async function init() {
+  if (!state.token) {
+    showAuthScreen('login');
+    return;
+  }
+  try {
+    const data = await apiRequest(`${API_AUTH}/me`);
+    state.user = data.user;
+    localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+    showAppShell();
+  } catch {
+    clearSession();
+    showAuthScreen('login');
+  }
+}
+
+init();

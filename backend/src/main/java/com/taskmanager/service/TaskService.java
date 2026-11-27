@@ -33,6 +33,7 @@ public class TaskService {
 
     @Transactional(readOnly = true)
     public TaskListResponseDto listTasks(
+            Long userId,
             String statusStr,
             String priorityStr,
             String search,
@@ -51,6 +52,7 @@ public class TaskService {
 
         Specification<Task> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            predicates.add(cb.equal(root.get("userId"), userId));
 
             if (statusFilter != null) {
                 predicates.add(cb.equal(root.get("status"), statusFilter));
@@ -66,7 +68,6 @@ public class TaskService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        // Resolve sort property
         String sortProp = "createdAt";
         if ("due_date".equalsIgnoreCase(sortBy)) {
             sortProp = "dueDate";
@@ -87,12 +88,11 @@ public class TaskService {
 
         Page<Task> taskPage = taskRepository.findAll(spec, pageable);
 
-        // Summary metrics
-        long totalCount = taskRepository.count();
-        long todoCount = taskRepository.countByStatus(TaskStatus.TODO);
-        long inProgressCount = taskRepository.countByStatus(TaskStatus.IN_PROGRESS);
-        long doneCount = taskRepository.countByStatus(TaskStatus.DONE);
-        long overdueCount = taskRepository.countOverdueTasks(LocalDate.now());
+        long totalCount = taskRepository.countByUserId(userId);
+        long todoCount = taskRepository.countByUserIdAndStatus(userId, TaskStatus.TODO);
+        long inProgressCount = taskRepository.countByUserIdAndStatus(userId, TaskStatus.IN_PROGRESS);
+        long doneCount = taskRepository.countByUserIdAndStatus(userId, TaskStatus.DONE);
+        long overdueCount = taskRepository.countOverdueTasksByUserId(userId, LocalDate.now());
 
         TaskSummaryDto summary = new TaskSummaryDto(
                 totalCount,
@@ -113,26 +113,27 @@ public class TaskService {
     }
 
     @Transactional(readOnly = true)
-    public Task getTaskById(Long id) {
-        return taskRepository.findById(id)
+    public Task getTaskById(Long userId, Long id) {
+        return taskRepository.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task with id " + id + " was not found"));
     }
 
     @Transactional
-    public Task createTask(CreateTaskRequest request) {
+    public Task createTask(Long userId, CreateTaskRequest request) {
         Task task = new Task(
                 request.getTitle().trim(),
                 request.getDescription() != null ? request.getDescription().trim() : "",
                 request.getStatus(),
                 request.getPriority(),
-                request.getDueDate()
+                request.getDueDate(),
+                userId
         );
         return taskRepository.save(task);
     }
 
     @Transactional
-    public Task updateTask(Long id, UpdateTaskRequest request) {
-        Task task = getTaskById(id);
+    public Task updateTask(Long userId, Long id, UpdateTaskRequest request) {
+        Task task = getTaskById(userId, id);
 
         if (request.getTitle() != null) {
             String trimmed = request.getTitle().trim();
@@ -162,8 +163,8 @@ public class TaskService {
     }
 
     @Transactional
-    public boolean deleteTask(Long id) {
-        Task task = getTaskById(id);
+    public boolean deleteTask(Long userId, Long id) {
+        Task task = getTaskById(userId, id);
         taskRepository.delete(task);
         return true;
     }

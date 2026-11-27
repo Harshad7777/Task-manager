@@ -43,14 +43,22 @@ public class Task {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Column(name = "user_id")
+    private Long userId;
+
     public Task() {}
 
     public Task(String title, String description, TaskStatus status, TaskPriority priority, LocalDate dueDate) {
+        this(title, description, status, priority, dueDate, null);
+    }
+
+    public Task(String title, String description, TaskStatus status, TaskPriority priority, LocalDate dueDate, Long userId) {
         this.title = title;
         this.description = description != null ? description : "";
         this.status = status != null ? status : TaskStatus.TODO;
         this.priority = priority != null ? priority : TaskPriority.MEDIUM;
         this.dueDate = dueDate;
+        this.userId = userId;
     }
 
     @PrePersist
@@ -136,5 +144,13 @@ public class Task {
 
     public void setUpdatedAt(LocalDateTime updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 }

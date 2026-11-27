@@ -7,7 +7,83 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- Auth Screen (Login / Register) -->
+  <section id="auth-screen" class="auth-screen hidden" aria-label="Authentication">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-icon" aria-hidden="true">✓</div>
+        <div>
+          <h1>TaskFlow</h1>
+          <p class="subtitle">Organize your daily tasks</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" class="auth-tab active" type="button" role="tab" aria-selected="true">
+          Sign In
+        </button>
+        <button id="tab-register" class="auth-tab" type="button" role="tab" aria-selected="false">
+          Create Account
+        </button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form" novalidate>
+        <div class="form-group">
+          <label for="login-email">Email <span class="required">*</span></label>
+          <input id="login-email" type="email" autocomplete="email" placeholder="you@example.com" required />
+          <span id="err-login-email" class="field-error"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="login-password">Password <span class="required">*</span></label>
+          <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+          <span id="err-login-password" class="field-error"></span>
+        </div>
+
+        <div id="login-general-error" class="form-alert hidden" role="alert"></div>
+
+        <button id="btn-login-submit" class="btn btn-primary btn-block" type="submit">
+          Sign In
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="auth-form hidden" novalidate>
+        <div class="form-group">
+          <label for="reg-name">Full Name <span class="required">*</span></label>
+          <input id="reg-name" type="text" autocomplete="name" maxlength="100" placeholder="Jane Doe" required />
+          <span id="err-reg-name" class="field-error"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-email">Email <span class="required">*</span></label>
+          <input id="reg-email" type="email" autocomplete="email" maxlength="150" placeholder="you@example.com" required />
+          <span id="err-reg-email" class="field-error"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-password">Password <span class="required">*</span></label>
+          <input id="reg-password" type="password" autocomplete="new-password" minlength="6" placeholder="At least 6 characters" required />
+          <span id="err-reg-password" class="field-error"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-confirm">Confirm Password <span class="required">*</span></label>
+          <input id="reg-confirm" type="password" autocomplete="new-password" placeholder="Re-enter your password" required />
+          <span id="err-reg-confirm" class="field-error"></span>
+        </div>
+
+        <div id="reg-general-error" class="form-alert hidden" role="alert"></div>
+
+        <button id="btn-reg-submit" class="btn btn-primary btn-block" type="submit">
+          Create Account
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <div id="app-shell" class="app-shell hidden">
     <header class="topbar">
       <div class="container topbar-inner">
         <div class="brand">
@@ -17,9 +93,15 @@
             <p class="subtitle">Daily Task Manager</p>
           </div>
         </div>
-        <button id="btn-new-task" class="btn btn-primary" type="button">
-          + New Task
-        </button>
+        <div class="topbar-actions">
+          <span id="user-display" class="user-pill"></span>
+          <button id="btn-new-task" class="btn btn-primary" type="button">
+            + New Task
+          </button>
+          <button id="btn-logout" class="btn btn-secondary" type="button">
+            Logout
+          </button>
+        </div>
       </div>
     </header>
 
