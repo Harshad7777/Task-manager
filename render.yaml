@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: task-manager
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/tasks
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        value: jdbc:sqlite:/app/data/tasks.db
