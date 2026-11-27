@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow — Task Manager</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">✓</div>
+          <div>
+            <h1>TaskFlow</h1>
+            <p class="subtitle">Daily Task Manager</p>
+          </div>
+        </div>
+        <button id="btn-new-task" class="btn btn-primary" type="button">
+          + New Task
+        </button>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- Summary Metrics -->
+      <section class="stats-grid" aria-label="Task summary">
+        <div class="stat-card">
+          <span class="stat-label">Total Tasks</span>
+          <strong id="stat-total" class="stat-value">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">To Do</span>
+          <strong id="stat-todo" class="stat-value text-slate">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">In Progress</span>
+          <strong id="stat-progress" class="stat-value text-blue">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Completed</span>
+          <strong id="stat-done" class="stat-value text-green">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Overdue</span>
+          <strong id="stat-overdue" class="stat-value text-red">0</strong>
+        </div>
+      </section>
+
+      <!-- Filters & Search -->
+      <section class="filters-card" aria-label="Filter and sort tasks">
+        <div class="filters-row">
+          <div class="filter-group filter-search">
+            <label for="search-input">Search by title</label>
+            <input
+              id="search-input"
+              type="search"
+              placeholder="Search tasks..."
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="filter-group">
+            <label for="filter-status">Status</label>
+            <select id="filter-status">
+              <option value="">All Statuses</option>
+              <option value="todo">To Do</option>
+              <option value="in_progress">In Progress</option>
+              <option value="done">Done</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label for="filter-priority">Priority</label>
+            <select id="filter-priority">
+              <option value="">All Priorities</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label for="sort-by">Sort By</label>
+            <select id="sort-by">
+              <option value="created_at">Created Date</option>
+              <option value="due_date">Due Date</option>
+              <option value="priority">Priority</option>
+              <option value="title">Title</option>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label for="sort-order">Order</label>
+            <select id="sort-order">
+              <option value="desc">Descending</option>
+              <option value="asc">Ascending</option>
+            </select>
+          </div>
+
+          <div class="filter-actions">
+            <button id="btn-reset-filters" class="btn btn-secondary" type="button">
+              Reset
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Status Feedback (Loading / Error / Empty) -->
+      <div id="loading-state" class="state-box hidden" role="status">
+        <div class="spinner" aria-hidden="true"></div>
+        <p>Loading tasks...</p>
+      </div>
+
+      <div id="error-state" class="state-box state-error hidden" role="alert">
+        <p id="error-message">Unable to load tasks.</p>
+        <button id="btn-retry" class="btn btn-secondary" type="button">Retry</button>
+      </div>
+
+      <div id="empty-state" class="state-box hidden">
+        <h3>No tasks found</h3>
+        <p>Try adjusting your filters or create a new task to get started.</p>
+        <button id="btn-empty-create" class="btn btn-primary" type="button">
+          + Create Task
+        </button>
+      </div>
+
+      <!-- Task List -->
+      <section id="task-list" class="task-list" aria-label="Task list"></section>
+
+      <!-- Pagination -->
+      <nav id="pagination" class="pagination hidden" aria-label="Task pagination">
+        <button id="btn-prev-page" class="btn btn-secondary" type="button">Previous</button>
+        <span id="pagination-info" class="pagination-info">Page 1 of 1</span>
+        <button id="btn-next-page" class="btn btn-secondary" type="button">Next</button>
+      </nav>
+    </main>
+  </div>
+
+  <!-- Create / Edit Task Modal -->
+  <div id="task-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="task-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="task-modal-title">New Task</h2>
+        <button id="btn-close-task-modal" class="icon-btn" type="button" aria-label="Close modal">✕</button>
+      </div>
+      <form id="task-form" novalidate>
+        <input type="hidden" id="task-id" />
+        <div class="form-group">
+          <label for="task-title">Title <span class="required">*</span></label>
+          <input id="task-title" type="text" maxlength="200" placeholder="e.g., Prepare sprint review slides" required />
+          <span id="err-title" class="field-error"></span>
+        </div>
+
+        <div class="form-group">
+          <label for="task-description">Description</label>
+          <textarea id="task-description" rows="3" maxlength="2000" placeholder="Add details, links, or notes..."></textarea>
+          <span id="err-description" class="field-error"></span>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="task-status">Status <span class="required">*</span></label>
+            <select id="task-status" required>
+              <option value="todo">To Do</option>
+              <option value="in_progress">In Progress</option>
+              <option value="done">Done</option>
+            </select>
+            <span id="err-status" class="field-error"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="task-priority">Priority <span class="required">*</span></label>
+            <select id="task-priority" required>
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+            </select>
+            <span id="err-priority" class="field-error"></span>
+          </div>
+
+          <div class="form-group">
+            <label for="task-due-date">Due Date <span class="required">*</span></label>
+            <input id="task-due-date" type="date" required />
+            <span id="err-due-date" class="field-error"></span>
+          </div>
+        </div>
+
+        <div id="form-general-error" class="form-alert hidden" role="alert"></div>
+
+        <div class="modal-footer">
+          <button id="btn-cancel-task" class="btn btn-secondary" type="button">Cancel</button>
+          <button id="btn-save-task" class="btn btn-primary" type="submit">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- View Task Detail Modal -->
+  <div id="detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="detail-title">Task Details</h2>
+        <button id="btn-close-detail-modal" class="icon-btn" type="button" aria-label="Close modal">✕</button>
+      </div>
+      <div class="detail-body">
+        <div class="detail-badges" id="detail-badges"></div>
+        <p id="detail-description" class="detail-description"></p>
+        <dl class="detail-meta">
+          <div>
+            <dt>Due Date</dt>
+            <dd id="detail-due-date"></dd>
+          </div>
+          <div>
+            <dt>Created</dt>
+            <dd id="detail-created-at"></dd>
+          </div>
+          <div>
+            <dt>Last Updated</dt>
+            <dd id="detail-updated-at"></dd>
+          </div>
+        </dl>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-detail-edit" class="btn btn-secondary" type="button">Edit</button>
+        <button id="btn-detail-close" class="btn btn-primary" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Delete Modal -->
+  <div id="delete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h2 id="delete-modal-title">Delete Task</h2>
+        <button id="btn-close-delete-modal" class="icon-btn" type="button" aria-label="Close modal">✕</button>
+      </div>
+      <p class="delete-text">
+        Are you sure you want to delete <strong id="delete-task-name"></strong>? This action cannot be undone.
+      </p>
+      <div class="modal-footer">
+        <button id="btn-cancel-delete" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="btn-confirm-delete" class="btn btn-danger" type="button">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
